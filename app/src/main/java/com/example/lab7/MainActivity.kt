@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.lab7.data.NetworkMonitor
+import com.example.lab7.ui.OfflineBanner
 import com.example.lab7.ui.theme.Lab7Theme
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +74,10 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val networkMonitor = remember(context) { NetworkMonitor(context.applicationContext) }
+    val isConnected by remember(networkMonitor) {
+        networkMonitor.observeConnectivity()
+    }.collectAsStateWithLifecycle(initialValue = networkMonitor.isCurrentlyConnected())
     var cityName by remember { mutableStateOf(initialCity) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -90,56 +98,65 @@ fun MainScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "Aplikacja Pogodowa",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
+    Box(modifier = modifier.fillMaxSize()) {
+        if (!isConnected) {
+            OfflineBanner(
+                message = "Brak połączenia z internetem — wyszukiwanie niedostępne",
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        OutlinedTextField(
-            value = cityName,
-            onValueChange = {
-                cityName = it
-                errorMessage = null
-            },
-            label = { Text("Nazwa miasta") },
-            singleLine = true,
-            isError = errorMessage != null,
-            supportingText = {
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage!!,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = {
-                if (cityName.isNotBlank()) {
-                    val intent = Intent(context, WeatherActivity::class.java).apply {
-                        putExtra(WeatherActivity.EXTRA_CITY_NAME, cityName.trim())
-                    }
-                    weatherLauncher.launch(intent)
-                }
-            },
-            enabled = cityName.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Text("Pobierz pogodę", fontSize = 18.sp)
+            Text(
+                text = "Aplikacja Pogodowa",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            OutlinedTextField(
+                value = cityName,
+                onValueChange = {
+                    cityName = it
+                    errorMessage = null
+                },
+                label = { Text("Nazwa miasta") },
+                singleLine = true,
+                isError = errorMessage != null,
+                supportingText = {
+                    if (errorMessage != null) {
+                        Text(
+                            text = errorMessage!!,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Button(
+                onClick = {
+                    if (cityName.isNotBlank()) {
+                        val intent = Intent(context, WeatherActivity::class.java).apply {
+                            putExtra(WeatherActivity.EXTRA_CITY_NAME, cityName.trim())
+                        }
+                        weatherLauncher.launch(intent)
+                    }
+                },
+                enabled = cityName.isNotBlank() && isConnected,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Pobierz pogodę", fontSize = 18.sp)
+            }
         }
     }
 }

@@ -7,8 +7,14 @@ data class WeatherData(
     val feelsLike: Double,
     val pressure: Int,
     val humidity: Int,
-    val windSpeed: Double
-)
+    val windSpeed: Double,
+    val iconCode: String = ""
+) {
+    val iconUrl: String?
+        get() = iconCode.takeIf { it.isNotBlank() }?.let {
+            "https://openweathermap.org/img/wn/${it}@2x.png"
+        }
+}
 
 sealed interface WeatherResult {
     object Loading : WeatherResult
